@@ -196,6 +196,15 @@ section.block{padding:2.6rem 0 .4rem}
 .prose{white-space:pre-line;color:#2c3f39}
 .two-col{display:grid;gap:1.2rem}@media(min-width:900px){.two-col{grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr);align-items:start}}
 
+.dash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem;margin-bottom:1.2rem}
+.dash-stat{background:#fff;border:1px solid var(--sage);border-radius:1rem;padding:1.1rem}
+.dash-stat b{font-size:2rem;color:var(--pine);display:block}
+.dash-row{display:grid;grid-template-columns:minmax(8rem,14rem) 1fr 3rem;gap:.8rem;align-items:center;width:100%;text-align:left;border:0;background:none;padding:.55rem .4rem;border-radius:.6rem;cursor:pointer;font:inherit}
+.dash-row:hover,.dash-row.on{background:var(--sage-soft)}
+.dash-bar{height:1rem;background:var(--sage-soft);border-radius:999px;overflow:hidden}
+.dash-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pine),var(--amber));border-radius:999px}
+.dash-list{display:grid;gap:.5rem;margin-top:1rem}
+@media(max-width:560px){.dash-row{grid-template-columns:7rem 1fr 2.2rem}}
 /* footer + mobile nav */
 footer.site{margin-top:3.5rem;padding:2.6rem 0 6.5rem}
 @media(min-width:1080px){footer.site{padding-bottom:2.6rem}}
@@ -719,6 +728,27 @@ $$;
 revoke all on function public.verifikasi_anggota(text) from public;
 grant execute on function public.verifikasi_anggota(text) to anon, authenticated;
 
+-- Dashboard Anggota MGMP Informatika SMK Jatim
+-- Jalankan SEKALI di Supabase > SQL Editor > New query > Run.
+-- Aman: publik hanya melihat nama, sekolah, kabupaten/kota anggota approved.
+-- Email, nomor WA, dan NIP tidak pernah dikeluarkan.
+
+create or replace function public.dashboard_anggota()
+returns table (name text, school text, city text)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select p.name, p.school, p.city
+  from public.profiles p
+  where p.status = 'approved'
+  order by coalesce(nullif(trim(p.city), ''), 'Belum diisi'), p.name;
+$$;
+
+revoke all on function public.dashboard_anggota() from public;
+grant execute on function public.dashboard_anggota() to anon, authenticated;
+
 -- =====================================================================
 -- LANGKAH TERAKHIR — jadikan akun Anda admin:
 -- 1. Buka website, masuk Portal Anggota, daftar dengan email Anda.
@@ -1054,6 +1084,7 @@ const state = {
   user: null, profile: null,
   admin: { profiles: [], registrations: [], messages: [], loaded: false },
   myRegs: [],
+  dashboard: { status: "idle", members: [], city: "" },
   verification: {
     number: (new URLSearchParams(location.search).get("verifikasi") || "").trim().toUpperCase(),
     status: "loading", profile: null
@@ -1282,6 +1313,7 @@ const NAV = [
   { id: "perangkat", label: "Perangkat Ajar" },
   { id: "galeri", label: "Galeri" },
   { id: "video", label: "Video" },
+  { id: "dashboard", label: "Dashboard Anggota" },
   { id: "kontak", label: "Kontak" }
 ];
 const ui = {
@@ -2036,6 +2068,57 @@ function pageVerifikasi() {
     "</div></div></section>";
 }
 
+/* ================= Dashboard Anggota per Kabupaten/Kota ================= */
+async function loadDashboard() {
+  const d = state.dashboard;
+  if (d.status === "loading" || d.status === "ready") return;
+  d.status = "loading";
+  try {
+    let rows;
+    if (isDemo()) rows = DEMO.profiles.filter((x) => x.status === "approved")
+      .map((x) => ({ name: x.name || "", school: x.school || "", city: x.city || "" }));
+    else {
+      const rpc = await sb.rpc("dashboard_anggota");
+      if (rpc.error) throw rpc.error;
+      rows = rpc.data || [];
+    }
+    d.members = rows; d.status = "ready";
+  } catch (e) { d.status = "missing"; }
+  if (route().page === "dashboard") render();
+}
+function pageDashboard() {
+  const d = state.dashboard;
+  let body = "";
+  if (d.status === "idle" || d.status === "loading") {
+    if (d.status === "idle") loadDashboard();
+    body = '<div class="loading"><div class="spin"></div>Memuat data anggota…</div>';
+  } else if (d.status === "missing") {
+    body = '<div class="note note-warn">Dashboard belum aktif. Pengelola perlu menjalankan <b>sql-dashboard-anggota.sql</b> sekali di Supabase SQL Editor (tab query baru), lalu muat ulang halaman ini.</div>';
+  } else {
+    const groups = {};
+    d.members.forEach((m) => {
+      const city = String(m.city || "").trim() || "Belum diisi";
+      (groups[city] = groups[city] || []).push(m);
+    });
+    const cities = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b));
+    const max = cities.length ? groups[cities[0]].length : 1;
+    body = '<div class="dash-stats">' +
+      '<div class="dash-stat"><b>' + d.members.length + '</b>Total Anggota</div>' +
+      '<div class="dash-stat"><b>' + cities.length + '</b>Kabupaten/Kota Terwakili</div></div>';
+    if (!d.members.length) body += emptyBox("Belum ada anggota", "Anggota yang sudah disetujui pengurus akan tampil di sini.");
+    else {
+      body += '<div class="card"><h3>Anggota per Kabupaten/Kota</h3><p class="muted">Klik kabupaten/kota untuk melihat daftar anggotanya.</p>' +
+        cities.map((c) => '<button type="button" class="dash-row' + (d.city === c ? " on" : "") + '" data-dash-city="' + esc(c) + '">' +
+          '<span>' + esc(c) + '</span><span class="dash-bar"><i style="width:' + Math.max(4, Math.round(groups[c].length / max * 100)) + '%"></i></span><b>' + groups[c].length + '</b></button>').join("") + "</div>";
+      if (d.city && groups[d.city]) body += '<div class="card" style="margin-top:1rem"><h3>' + esc(d.city) + ' (' + groups[d.city].length + ' anggota)</h3><div class="dash-list">' +
+        groups[d.city].slice().sort((a, b) => String(a.name).localeCompare(String(b.name)))
+          .map((m) => '<div><b>' + esc(m.name || "-") + '</b><br><span class="muted">' + esc(m.school || "-") + "</span></div>").join("") + "</div></div>";
+    }
+  }
+  return pageHero("Dashboard Anggota", "Anggota per Kabupaten/Kota", "Sebaran anggota MGMP Informatika SMK Jawa Timur yang sudah terdaftar dan disetujui.") +
+    '<section class="block"><div class="wrap">' + body + "</div></section>";
+}
+
 function pagePortal() {
   if (!state.profile) {
     const tab = ui.portalTab;
@@ -2715,6 +2798,7 @@ function render() {
     case "perangkat": content = pagePerangkat(); break;
     case "galeri": content = pageGaleri(); break;
     case "video": content = pageVideo(); break;
+    case "dashboard": content = pageDashboard(); break;
     case "kontak": content = pageKontak(); break;
     case "portal": content = pagePortal(); break;
     case "pengelola": content = pagePengelola(); break;
@@ -2787,7 +2871,7 @@ function nextCertNo() {
 
 /* ================= Peristiwa global ================= */
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-go],[data-event],[data-evfilter],[data-matcat],[data-portaltab],[data-admintab],[data-add],[data-edit],[data-del],[data-close-modal],[data-video],[data-cert],[data-unregister],[data-member-status],[data-member-role],[data-reg-status],[data-issue-cert],[data-revoke-cert],[data-del-reg],[data-msg-read],[data-msg-del],[data-cert-dl],[data-member-card],[data-card-dl],[data-card-print],[data-slide-prev],[data-slide-next],[data-slide-dot],[data-slide-pause],button,a");
+  const t = e.target.closest("[data-go],[data-event],[data-evfilter],[data-matcat],[data-portaltab],[data-admintab],[data-add],[data-edit],[data-del],[data-close-modal],[data-video],[data-cert],[data-unregister],[data-member-status],[data-member-role],[data-reg-status],[data-issue-cert],[data-revoke-cert],[data-del-reg],[data-msg-read],[data-msg-del],[data-cert-dl],[data-member-card],[data-card-dl],[data-card-print],[data-slide-prev],[data-slide-next],[data-slide-dot],[data-slide-pause],[data-dash-city],button,a");
   if (!t) return;
   try {
     if (t.dataset.closeModal !== undefined && t.hasAttribute("data-close-modal")) { closeModal(); return; }
@@ -2797,6 +2881,7 @@ document.addEventListener("click", async (e) => {
       if (cb) await cb();
       return;
     }
+    if (t.dataset.dashCity) { state.dashboard.city = state.dashboard.city === t.dataset.dashCity ? "" : t.dataset.dashCity; render(); return; }
     if (t.dataset.go) { closeModal(); go(t.dataset.go); return; }
     if (t.dataset.event) { go("kegiatan", t.dataset.event); return; }
     if (t.dataset.evfilter) { ui.eventFilter = t.dataset.evfilter; render(); return; }
