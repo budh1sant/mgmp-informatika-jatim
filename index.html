@@ -294,6 +294,36 @@ table.dns th{background:var(--sage-soft);color:var(--pine)}
 .verify-rows div{display:flex;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line,#e3e8e4);padding-bottom:.55rem}
 .verify-rows span{color:var(--dim);font-weight:700}
 .verify-rows b{text-align:right}
+
+/* chatbot MGMP */
+.chat-fab{position:fixed;right:1rem;bottom:5.4rem;z-index:55;width:3.6rem;height:3.6rem;border-radius:50%;border:0;background:var(--amber);color:var(--pine-deep);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 28px rgba(7,51,47,.32);transition:transform .15s ease}
+.chat-fab:hover{transform:translateY(-2px)}
+.chat-fab .chat-dot{position:absolute;top:.55rem;right:.6rem;width:.65rem;height:.65rem;border-radius:50%;background:var(--mint);border:2px solid #fff}
+@media(min-width:1080px){.chat-fab{bottom:1.4rem;right:1.4rem}}
+.chat-panel{position:fixed;right:1rem;bottom:9.6rem;z-index:56;width:min(24rem,calc(100vw - 2rem));height:min(34rem,calc(100dvh - 11rem));background:#fff;border:1px solid var(--sage);border-radius:1.4rem;box-shadow:0 24px 60px rgba(7,51,47,.30);display:none;flex-direction:column;overflow:hidden}
+.chat-panel.open{display:flex}
+@media(min-width:1080px){.chat-panel{bottom:5.6rem;right:1.4rem;height:min(36rem,calc(100dvh - 7rem))}}
+.chat-head{background:var(--pine);color:#fff;padding:.9rem 1rem;display:flex;align-items:center;gap:.7rem}
+.chat-head img{width:2.4rem;height:2.4rem;border-radius:.7rem;object-fit:contain;background:#fff;flex:none}
+.chat-head b{font-family:"Sora",sans-serif;display:block;line-height:1.2}
+.chat-head span{font-size:.78rem;color:#9fe8d2;font-weight:700}
+.chat-head button{margin-left:auto;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:.7rem;padding:.45rem;display:flex;min-height:2.4rem;min-width:2.4rem;align-items:center;justify-content:center}
+.chat-msgs{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.6rem;background:var(--paper)}
+.chat-msg{max-width:88%;padding:.65rem .85rem;border-radius:1rem;font-size:.9rem;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.chat-msg.bot{background:#fff;border:1px solid var(--sage);border-bottom-left-radius:.3rem;align-self:flex-start}
+.chat-msg.me{background:var(--pine);color:#fff;border-bottom-right-radius:.3rem;align-self:flex-end}
+.chat-msg.typing{color:var(--dim);font-weight:700}
+.chat-acts{display:flex;flex-wrap:wrap;gap:.4rem;align-self:flex-start;max-width:95%}
+.chat-acts button,.chat-acts a{border:1px solid var(--sage);background:#fff;color:var(--pine);border-radius:999px;padding:.42rem .8rem;font-size:.82rem;font-weight:800;text-decoration:none;min-height:2.3rem;display:inline-flex;align-items:center}
+.chat-acts button:hover,.chat-acts a:hover{background:var(--amber-soft)}
+.chat-quick{display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem .8rem 0;background:#fff}
+.chat-quick button{border:1px solid var(--sage);background:var(--sage-soft);color:var(--pine);border-radius:999px;padding:.38rem .75rem;font-size:.8rem;font-weight:800;min-height:2.2rem}
+.chat-quick button:hover{background:var(--amber-soft)}
+.chat-form{display:flex;gap:.5rem;padding:.7rem .8rem calc(.7rem + env(safe-area-inset-bottom,0px));background:#fff}
+.chat-form input{flex:1;border:1px solid var(--sage);border-radius:999px;padding:.6rem .95rem;outline:none;min-width:0}
+.chat-form input:focus{border-color:var(--mint);box-shadow:0 0 0 3px rgba(47,191,155,.22)}
+.chat-form button{flex:none;width:2.9rem;height:2.9rem;border-radius:50%;border:0;background:var(--amber);color:var(--pine-deep);display:flex;align-items:center;justify-content:center}
+@media print{.chat-fab,.chat-panel{display:none!important}}
 </style>
 </head>
 <body>
@@ -306,7 +336,7 @@ table.dns th{background:var(--sage-soft);color:var(--pine)}
 /* =====================================================================
    MGMP Informatika SMK Jawa Timur — versi GitHub Pages + Supabase
    ---------------------------------------------------------------------
-   CARA PASANG SINGKAT (lengkapnya di menu Panduan Pasang di website):
+   CATATAN PEMELIHARAAN:
    1. Buat project gratis di supabase.com, jalankan file supabase.sql
       di menu SQL Editor.
    2. Isi dua baris konfigurasi di bawah ini dengan Project URL dan
@@ -761,88 +791,6 @@ grant execute on function public.dashboard_anggota() to anon, authenticated;
 -- =====================================================================
 `;
 
-/* ================= README (unduh: README.md) ================= */
-const README_TEXT = [
-"# MGMP Informatika SMK Jawa Timur",
-"",
-"Website MGMP Informatika SMK Jawa Timur tanpa hosting berbayar:",
-"frontend statis di GitHub Pages, database + login + penyimpanan berkas",
-"di Supabase, domain informatika-smkjatim.web.id.",
-"",
-"## Isi repository",
-"",
-"- index.html  : seluruh website (tampilan, portal anggota, panel pengelola)",
-"- CNAME       : domain kustom GitHub Pages (informatika-smkjatim.web.id)",
-"- supabase.sql: skema database, keamanan RLS, dan isi awal",
-"- README.md   : berkas ini",
-"",
-"## Cara pasang",
-"",
-"### 1. Supabase (database)",
-"1. Buat project gratis di https://supabase.com (region Singapore).",
-"2. Menu SQL Editor > New query, tempel isi supabase.sql, klik Run.",
-"3. Menu Authentication > URL Configuration: Site URL isi",
-"   https://informatika-smkjatim.web.id dan tambahkan Redirect URL yang sama.",
-"4. Menu Settings > API: salin Project URL dan anon public key.",
-"   JANGAN memakai service_role key di website.",
-"5. Isi SUPABASE_URL dan SUPABASE_ANON_KEY di bagian atas index.html,",
-"   atau pakai tombol unduh siap pakai di menu Panduan Pasang pada website.",
-"",
-"### 2. GitHub Pages (frontend)",
-"1. Buat repository baru (mis. mgmp-informatika-smk-jatim), upload",
-"   index.html dan CNAME ke branch main.",
-"2. Settings > Pages > Build and deployment: Deploy from a branch,",
-"   branch main, folder / (root). Simpan.",
-"3. Di kolom Custom domain isi informatika-smkjatim.web.id, simpan.",
-"   Setelah pemeriksaan DNS berhasil, centang Enforce HTTPS.",
-"",
-"### 3. DNS domain (di registrar tempat domain dibeli)",
-"Buat 4 record A untuk host @ :",
-"  185.199.108.153",
-"  185.199.109.153",
-"  185.199.110.153",
-"  185.199.111.153",
-"Dan 1 record CNAME untuk host www ke <username-github>.github.io",
-"Hapus record A/CNAME lama untuk @ dan www bila ada. Propagasi DNS",
-"bisa memakan waktu sampai 24 jam, biasanya jauh lebih cepat.",
-"",
-"### 4. Akun pengelola pertama",
-"1. Buka website > Portal Anggota > daftar dengan email pengelola.",
-"2. Di Supabase SQL Editor jalankan:",
-"   update public.profiles set role = 'admin', status = 'approved'",
-"   where email = 'email-pengelola@contoh.sch.id';",
-"3. Login di menu Masuk Pengelola, lalu isi konten dari panel.",
-"",
-"## Mengisi konten",
-"",
-"Semua konten diubah dari Panel Pengelola di website: profil, program,",
-"kegiatan & berita, perangkat ajar, galeri, video, persetujuan anggota,",
-"pendaftaran kegiatan, sertifikat, dan pesan masuk. Foto slider beranda",
-"diatur di tab Slider Beranda dan logo website di tab Profil & Kontak;",
-"berkasnya tersimpan di Supabase Storage. Tanggal dan jam WIB tampil",
-"otomatis di bagian atas website. Tidak perlu mengubah",
-"kode atau upload ulang ke GitHub.",
-"",
-"## Keamanan",
-"",
-"- Row Level Security aktif: pengunjung hanya membaca konten publik.",
-"- Email, nomor WA, dan NIP anggota tidak bisa dibaca publik.",
-"- anon public key memang boleh tampil di kode; yang menjaga data",
-"  adalah aturan RLS di supabase.sql. service_role key jangan pernah",
-"  ditaruh di index.html atau dibagikan.",
-"",
-"## Catatan paket gratis Supabase",
-"",
-"Project gratis dijeda bila sekitar seminggu nyaris tanpa aktivitas",
-"database; data tetap aman dan bisa dihidupkan lagi dari dashboard",
-"(tombol Resume project). Website yang rutin dibuka anggota umumnya",
-"tetap aktif. Paket gratis juga tanpa backup otomatis: sesekali ekspor",
-"data dari dashboard Supabase sebagai cadangan.",
-""
-].join("\n");
-
-const CNAME_TEXT = SITE_DOMAIN + "\n";
-
 /* ================= Utilitas ================= */
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -940,6 +888,7 @@ const ICONS = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   send: '<path d="m21 3-9.5 9.5M21 3l-6.8 18-2.7-7.8L3.7 10.5z"/>',
+  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4.5"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.2 5M17 5h3a3 3 0 0 1-3.2 5M12 14v4M8.5 21h7M12 18v3"/>'
 };
 function icon(name, size) {
@@ -1350,8 +1299,7 @@ function shellHTML(content) {
   ).join("");
   const firstName = state.profile && state.profile.name ? state.profile.name.split(" ")[0] : null;
   const demoBanner = isDemo()
-    ? '<div class="demo-banner"><div class="wrap"><span>Mode pratinjau: data contoh, belum terhubung Supabase. Isi konten &amp; panel pengelola bisa dicoba, perubahan tidak tersimpan.</span>' +
-      '<button data-go="panduan">Panduan Pasang &amp; Unduh Source</button></div></div>'
+    ? '<div class="demo-banner"><div class="wrap"><span>Mode pratinjau: data contoh, belum terhubung Supabase. Isi konten &amp; panel pengelola bisa dicoba, perubahan tidak tersimpan.</span></div></div>'
     : "";
   const s = state.settings;
   const footContact = [
@@ -1391,7 +1339,6 @@ function shellHTML(content) {
       '<div class="foot-links" style="margin-top:.8rem">' +
       '<button data-go="portal">Portal Anggota</button>' +
       '<button data-go="pengelola">' + (isAdmin() ? "Panel Pengelola" : "Masuk Pengelola") + "</button>" +
-      '<button data-go="panduan">Panduan Pasang GitHub + Supabase</button>' +
       (s.instagram ? '<a href="' + esc(s.instagram) + '" target="_blank" rel="noopener">Instagram</a>' : "") +
       (s.youtube ? '<a href="' + esc(s.youtube) + '" target="_blank" rel="noopener">YouTube</a>' : "") +
       "</div></div>" +
@@ -2321,7 +2268,7 @@ function pagePengelola() {
           '<label class="field"><span>Email pengelola</span><input class="input" name="email" type="email" required autocomplete="email"></label>' +
           '<label class="field"><span>Kata sandi</span><input class="input" name="password" type="password" required autocomplete="current-password"></label>' +
           '<button class="btn btn-pine" type="submit" style="width:100%">Masuk Panel Pengelola</button><div id="admin-login-result"></div></form>' +
-          '<p class="muted" style="font-size:.87rem;margin-top:1rem">Belum punya akun pengelola? Daftar dulu di Portal Anggota, lalu jadikan admin lewat SQL di Panduan Pasang.</p></div>') +
+          '<p class="muted" style="font-size:.87rem;margin-top:1rem">Belum punya akun pengelola? Daftar dulu di Portal Anggota, lalu hubungi pengurus untuk dijadikan admin.</p></div>') +
     "</div></section>";
   }
   if (!isAdmin()) {
@@ -2373,8 +2320,8 @@ function adminRingkasan() {
   ).join("") + "</div>" +
   '<div class="card" style="margin-top:1rem"><h3>Cara mengisi konten</h3>' +
   '<p class="muted" style="margin:.5rem 0">Pilih tab di atas: ganti logo dan profil, atur foto slider beranda, tambah kegiatan/berita, unggah perangkat ajar dan foto, setujui anggota baru, lalu tandai kehadiran dan terbitkan sertifikat dari tab Pendaftaran. Semua tersimpan di Supabase dan langsung tampil — tidak perlu upload ulang ke GitHub.</p>' +
-  (isDemo() ? '<div class="note note-warn">Anda di mode pratinjau. Untuk menyimpan sungguhan, ikuti Panduan Pasang lalu hubungkan Supabase.</div>' : "") +
-  '<button class="btn btn-soft btn-sm" data-go="panduan">Buka Panduan Pasang</button></div>';
+  (isDemo() ? '<div class="note note-warn">Anda di mode pratinjau. Untuk menyimpan sungguhan, hubungkan Supabase.</div>' : "") +
+  '</div>';
 }
 
 function adminPengaturan() {
@@ -2656,88 +2603,6 @@ function adminPesan() {
   ).join("");
 }
 
-/* ================= Panduan pasang ================= */
-function configuredSource(url, key) {
-  return SOURCE_HTML
-    .replace(/const SUPABASE_URL = "[^"]*";/, 'const SUPABASE_URL = ' + JSON.stringify(url) + ";")
-    .replace(/const SUPABASE_ANON_KEY = "[^"]*";/, 'const SUPABASE_ANON_KEY = ' + JSON.stringify(key) + ";");
-}
-function pagePanduan() {
-  const dnsRows = [
-    ["A", "@", "185.199.108.153"], ["A", "@", "185.199.109.153"],
-    ["A", "@", "185.199.110.153"], ["A", "@", "185.199.111.153"],
-    ["CNAME", "www", "&lt;username-github&gt;.github.io"]
-  ].map((r) => "<tr><td><b>" + r[0] + "</b></td><td><code class=\"inline\">" + r[1] + '</code></td><td><code class="inline">' + r[2] + "</code></td></tr>").join("");
-  return pageHero("Untuk Pengelola", "Panduan Pasang: GitHub + Supabase + Domain",
-    "Tanpa hosting berbayar. Frontend di GitHub Pages, database/login/berkas di Supabase, alamat " + SITE_DOMAIN + ". Isi konten lewat Panel Pengelola.") +
-  '<section class="block"><div class="wrap">' +
-
-    '<div class="card" style="margin-bottom:1.2rem"><h3>' + icon("database", 18) + " Status Koneksi</h3>" +
-      (isDemo()
-        ? '<div class="note note-warn">Belum terhubung Supabase — website berjalan dengan data contoh (mode pratinjau).</div>'
-        : '<div class="note note-ok">Terhubung ke Supabase: <code class="inline">' + esc(runtimeConfig.url) + "</code></div>") +
-      '<p class="muted">Setelah membuat project Supabase (Langkah 1), tempel Project URL dan anon public key di sini untuk menguji koneksi dan mengunduh <b>index.html siap pakai</b> yang sudah terisi konfigurasi.</p>' +
-      '<div class="grid2" style="margin-top:1rem">' +
-        '<label class="field"><span>Project URL Supabase</span><input class="input" id="cfg-url" placeholder="https://xxxx.supabase.co" value="' + esc(runtimeConfig.url) + '"></label>' +
-        '<label class="field"><span>anon public key</span><input class="input" id="cfg-key" placeholder="eyJhbGciOi…" value="' + esc(runtimeConfig.key) + '"><small>Kunci publik ini memang boleh tampil di kode. Jangan pernah memakai service_role key.</small></label>' +
-      "</div>" +
-      '<div style="display:flex;gap:.6rem;flex-wrap:wrap">' +
-        '<button class="btn btn-pine btn-sm" id="btn-test-conn">Hubungkan &amp; Uji di Halaman Ini</button>' +
-        '<button class="btn btn-amber btn-sm" id="btn-dl-configured">' + icon("download", 15) + "Unduh index.html Siap Pakai</button>" +
-      "</div><div id=\"cfg-result\"></div></div>" +
-
-    secHead("Unduh", "Source Code & Berkas Pendukung") +
-    '<div class="dl-grid" style="margin-bottom:1.6rem">' +
-      '<div class="dl"><h3>index.html</h3><p>Seluruh website dalam satu berkas: tampilan publik, portal anggota, panel pengelola. Upload ke repository GitHub.</p><button class="btn btn-pine btn-sm" id="btn-dl-index">' + icon("download", 15) + "Unduh index.html</button></div>" +
-      '<div class="dl"><h3>supabase.sql</h3><p>Skema database lengkap dengan keamanan RLS, trigger profil, bucket berkas, dan isi awal. Jalankan sekali di SQL Editor Supabase.</p><div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn btn-pine btn-sm" id="btn-dl-sql">' + icon("download", 15) + 'Unduh supabase.sql</button><button class="btn btn-soft btn-sm" id="btn-copy-sql">' + icon("copy", 15) + "Salin SQL</button></div></div>" +
-      '<div class="dl"><h3>CNAME</h3><p>Berkas domain kustom GitHub Pages berisi ' + SITE_DOMAIN + '. Upload berdampingan dengan index.html.</p><button class="btn btn-pine btn-sm" id="btn-dl-cname">' + icon("download", 15) + "Unduh CNAME</button></div>" +
-      '<div class="dl"><h3>README.md</h3><p>Panduan pasang tertulis untuk disimpan di repository, agar pengurus berikutnya bisa melanjutkan.</p><button class="btn btn-pine btn-sm" id="btn-dl-readme">' + icon("download", 15) + "Unduh README.md</button></div>" +
-    "</div>" +
-
-    secHead("Langkah", "Urutan Pemasangan") +
-    '<div class="steps">' +
-      '<div class="step"><span class="num">1</span><div><h3>Buat database di Supabase (gratis)</h3><ul>' +
-        '<li>Daftar di <a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a>, buat project baru (region Singapore), catat kata sandi database.</li>' +
-        "<li>Menu <b>SQL Editor → New query</b>, tempel isi <b>supabase.sql</b>, klik <b>Run</b>. Semua tabel, aturan keamanan, dan bucket berkas terbentuk.</li>" +
-        "<li>Menu <b>Authentication → URL Configuration</b>: Site URL isi <code class=\"inline\">https://" + SITE_DOMAIN + "</code>, tambahkan alamat yang sama sebagai Redirect URL.</li>" +
-        "<li>(Opsional) <b>Authentication → Providers → Email</b>: matikan <i>Confirm email</i> agar anggota bisa langsung masuk setelah daftar; verifikasi tetap dilakukan pengurus di panel.</li>" +
-        "<li>Menu <b>Settings → API</b>: salin <b>Project URL</b> dan <b>anon public key</b>, lalu tempel pada kotak Status Koneksi di atas dan unduh index.html siap pakai.</li>" +
-      "</ul></div></div>" +
-
-      '<div class="step"><span class="num">2</span><div><h3>Upload ke GitHub Pages (gratis)</h3><ul>' +
-        "<li>Buat repository baru di GitHub, misalnya <code class=\"inline\">mgmp-informatika-smk-jatim</code> (publik).</li>" +
-        "<li>Upload <b>index.html</b> (yang siap pakai) dan <b>CNAME</b> ke branch <b>main</b>. Boleh sekalian supabase.sql dan README.md sebagai arsip.</li>" +
-        "<li><b>Settings → Pages → Build and deployment</b>: pilih <i>Deploy from a branch</i>, branch <b>main</b>, folder <b>/ (root)</b>, simpan.</li>" +
-        "<li>Masih di Pages, kolom <b>Custom domain</b> isi <code class=\"inline\">" + SITE_DOMAIN + "</code>, simpan.</li>" +
-      "</ul></div></div>" +
-
-      '<div class="step"><span class="num">3</span><div><h3>Arahkan domain (DNS di registrar)</h3>' +
-        "<p>Di panel DNS tempat domain dibeli, buat record berikut dan hapus record A/CNAME lama untuk host @ dan www:</p>" +
-        '<div style="overflow-x:auto;margin:.8rem 0"><table class="dns"><thead><tr><th>Jenis</th><th>Host</th><th>Nilai</th></tr></thead><tbody>' + dnsRows + "</tbody></table></div>" +
-        "<ul><li>Empat record A adalah alamat resmi GitHub Pages untuk domain utama.</li>" +
-        "<li>Propagasi DNS bisa sampai 24 jam, biasanya lebih cepat. Setelah GitHub menampilkan <i>DNS check successful</i>, centang <b>Enforce HTTPS</b> agar alamat memakai https.</li></ul>" +
-      "</div></div>" +
-
-      '<div class="step"><span class="num">4</span><div><h3>Jadikan akun Anda pengelola</h3><ul>' +
-        "<li>Buka <code class=\"inline\">https://" + SITE_DOMAIN + "</code> → <b>Portal Anggota → Daftar Anggota</b> dengan email pengelola.</li>" +
-        "<li>Di Supabase <b>SQL Editor</b>, jalankan (ganti emailnya):</li></ul>" +
-        '<pre class="code">update public.profiles\nset role = \'admin\', status = \'approved\'\nwhere email = \'email-pengelola@contoh.sch.id\';</pre>' +
-        "<ul><li>Login ulang lewat menu <b>Masuk Pengelola</b>. Selesai — selanjutnya isi konten cukup dari panel, tanpa menyentuh kode.</li></ul>" +
-      "</div></div>" +
-    "</div>" +
-
-    '<div class="cards c2" style="margin-top:1.4rem">' +
-      '<div class="card"><h3>' + icon("shield", 18) + " Keamanan data anggota</h3>" +
-        '<p class="muted" style="margin-top:.5rem">Aturan Row Level Security di supabase.sql membuat pengunjung hanya bisa membaca konten publik. Email, nomor WhatsApp, dan NIP/NUPTK anggota hanya bisa dibaca pemilik akun dan pengelola — tidak bocor lewat API. Kunci yang tampil di kode hanyalah anon public key; <b>service_role key jangan pernah</b> ditaruh di index.html.</p></div>' +
-      '<div class="card"><h3>' + icon("clock", 18) + " Catatan paket gratis</h3>" +
-        '<p class="muted" style="margin-top:.5rem">Supabase gratis menjeda project bila sekitar seminggu nyaris tanpa aktivitas database; data tetap aman dan bisa dihidupkan lagi dari dashboard (Resume project). Website yang rutin dibuka anggota umumnya tetap aktif. Paket gratis tanpa backup otomatis — sesekali ekspor data dari dashboard sebagai cadangan.</p></div>' +
-    "</div>" +
-
-    '<details class="card" style="margin-top:1.2rem"><summary style="font-weight:800;color:var(--pine);cursor:pointer;min-height:2.5rem">Lihat isi supabase.sql</summary>' +
-      '<pre class="code" style="margin-top:.8rem">' + esc(SQL_TEXT) + "</pre></details>" +
-  "</div></section>";
-}
-
 /* ================= Modal ================= */
 let confirmCallback = null;
 function openModal(title, html, wide) {
@@ -2762,12 +2627,10 @@ function openMenu() {
     NAV.map((n) => '<button data-go="' + n.id + '" class="' + (r.page === n.id ? "on" : "") + '">' + n.label + "</button>").join("") +
     '<button data-go="portal" class="amber">Portal Anggota' + (state.profile && state.profile.name ? " (" + esc(state.profile.name.split(" ")[0]) + ")" : "") + "</button>" +
     '<button data-go="pengelola">' + (isAdmin() ? "Panel Pengelola" : "Masuk Pengelola") + "</button>" +
-    '<button data-go="panduan">Panduan Pasang</button>' +
     "</div>");
 }
 
 /* ================= Render ================= */
-const SOURCE_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
 function render() {
   clearInterval(slideTimer); slideTimer = null;
   const app = $("#app");
@@ -2782,9 +2645,8 @@ function render() {
       "<h3>Yang bisa dicoba</h3><ul style=\"margin:.6rem 0;padding-left:1.2rem;display:grid;gap:.4rem\">" +
       "<li>Periksa koneksi internet, lalu muat ulang.</li>" +
       "<li>Bila memakai Supabase gratis dan lama tidak dibuka, project mungkin dijeda: buka dashboard Supabase lalu klik <b>Resume project</b>.</li>" +
-      "<li>Pastikan supabase.sql sudah dijalankan dan konfigurasi URL/kunci benar di Panduan Pasang.</li></ul>" +
-      '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-pine btn-sm" id="btn-retry">Muat Ulang Data</button>' +
-      '<button class="btn btn-soft btn-sm" data-go="panduan">Panduan Pasang</button></div></div></div></section>'
+      "<li>Pastikan koneksi database Supabase aktif dan konfigurasi URL/kunci benar.</li></ul>" +
+      '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-pine btn-sm" id="btn-retry">Muat Ulang Data</button></div></div></div></section>'
     );
     return;
   }
@@ -2802,7 +2664,6 @@ function render() {
     case "kontak": content = pageKontak(); break;
     case "portal": content = pagePortal(); break;
     case "pengelola": content = pagePengelola(); break;
-    case "panduan": content = pagePanduan(); break;
     default: content = pageBeranda();
   }
   app.innerHTML = shellHTML(content);
@@ -3072,39 +2933,6 @@ document.addEventListener("click", async (e) => {
       toast("Sertifikat diunduh.");
       return;
     }
-    /* --- panduan / unduhan --- */
-    if (t.id === "btn-dl-index") { downloadFile("index.html", SOURCE_HTML, "text/html;charset=utf-8"); toast("index.html diunduh."); return; }
-    if (t.id === "btn-dl-sql") { downloadFile("supabase.sql", SQL_TEXT, "text/plain;charset=utf-8"); toast("supabase.sql diunduh."); return; }
-    if (t.id === "btn-copy-sql") { await copyText(SQL_TEXT, "SQL tersalin. Tempel di SQL Editor Supabase."); return; }
-    if (t.id === "btn-dl-cname") { downloadFile("CNAME", CNAME_TEXT); toast("CNAME diunduh."); return; }
-    if (t.id === "btn-dl-readme") { downloadFile("README.md", README_TEXT, "text/markdown;charset=utf-8"); toast("README.md diunduh."); return; }
-    if (t.id === "btn-dl-configured") {
-      const url = $("#cfg-url").value.trim().replace(/\/$/, "");
-      const key = $("#cfg-key").value.trim();
-      if (!url || !key) { resultBox("cfg-result", false, "Isi Project URL dan anon public key dulu, lalu unduh."); return; }
-      downloadFile("index.html", configuredSource(url, key), "text/html;charset=utf-8");
-      resultBox("cfg-result", true, "index.html siap pakai diunduh (sudah terisi konfigurasi Supabase). Upload berkas ini ke GitHub.");
-      return;
-    }
-    if (t.id === "btn-test-conn") {
-      const url = $("#cfg-url").value.trim().replace(/\/$/, "");
-      const key = $("#cfg-key").value.trim();
-      if (!url || !key) { resultBox("cfg-result", false, "Isi Project URL dan anon public key dulu."); return; }
-      runtimeConfig.url = url; runtimeConfig.key = key;
-      if (!initSupabase()) { resultBox("cfg-result", false, "Pustaka Supabase gagal dimuat. Periksa koneksi internet."); return; }
-      try {
-        demoAuth = null;
-        await reloadAll();
-        state.loadError = "";
-        render();
-        toast("Terhubung ke Supabase. Data asli kini tampil.");
-      } catch (err) {
-        sb = null;
-        render();
-        resultBox("cfg-result", false, "Gagal terhubung: " + err.message + ". Pastikan supabase.sql sudah dijalankan dan URL/kunci benar.");
-      }
-      return;
-    }
   } catch (err) {
     toast(err.message || "Terjadi kesalahan.");
   }
@@ -3242,6 +3070,227 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
+
+/* ================= Chatbot MGMP =================
+   Tanya-jawab dari data website yang sudah dimuat + aturan kata kunci.
+   Tanpa API AI berbayar dan tanpa kunci rahasia di frontend. */
+/* CHATBOT-LOGIC-START */
+const CHAT_QUICK = ["Cara daftar anggota", "Kegiatan terdekat", "Perangkat ajar", "Kartu anggota", "Kontak sekretariat", "Dashboard anggota"];
+function chatContactLines() {
+  const st = state.settings || {};
+  const lines = [];
+  if (st.secretariat) lines.push(st.secretariat);
+  if (st.address) lines.push(st.address);
+  if (!lines.length) lines.push.apply(lines, OFFICIAL_SECRETARIAT_LINES);
+  else if (lines.indexOf(SITE_DOMAIN) < 0) lines.push(SITE_DOMAIN);
+  if (st.email) lines.push("Email: " + st.email);
+  if (st.phone) lines.push("Telepon: " + st.phone);
+  return lines;
+}
+function chatContactActions() {
+  const st = state.settings || {};
+  const acts = [{ label: "Halaman Kontak", page: "kontak" }];
+  if (st.whatsapp) acts.unshift({ label: "WhatsApp Pengurus", href: waLink(st.whatsapp, "Halo pengurus MGMP Informatika SMK Jawa Timur, saya ingin bertanya.") });
+  return acts;
+}
+function chatUpcomingEvents() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return (state.events || []).filter((e) => e.kind === "kegiatan" && e.date && new Date(String(e.date).slice(0, 10) + "T00:00:00") >= today)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+function chatEventLine(e) {
+  let line = "• " + e.title + " — " + fmtDate(e.date);
+  if (e.time) line += ", " + e.time;
+  if (e.location) line += ", di " + e.location;
+  const n = state.regCounts && state.regCounts[e.id];
+  if (e.quota) line += " (terdaftar " + (n || 0) + "/" + e.quota + ")";
+  if (e.registration_open === false) line += " [pendaftaran ditutup]";
+  return line;
+}
+function chatAnswer(raw) {
+  const q = " " + String(raw || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ") + " ";
+  const has = (...words) => words.some((w) => q.indexOf(w) >= 0);
+  const st = state.settings || {};
+  const org = st.org_name || "MGMP Informatika SMK Jawa Timur";
+
+  if (has("halo", "hai ", "assalamualaikum", "selamat pagi", "selamat siang", "selamat sore", "selamat malam", "permisi") && q.trim().split(" ").length <= 4)
+    return { text: "Halo, selamat datang di " + org + ". Saya bisa membantu soal cara daftar anggota, kegiatan terdekat, perangkat ajar, kartu anggota, dashboard anggota, dan kontak sekretariat. Silakan tanya atau pilih pertanyaan cepat di bawah.", actions: [] };
+
+  if (has("terima kasih", "makasih", "thanks"))
+    return { text: "Sama-sama. Kalau ada yang lain seputar MGMP, silakan tanya lagi.", actions: [] };
+
+  /* kartu anggota & verifikasi QR */
+  if (has("kartu", "kta", "qr", "verifikasi"))
+    return { text: "Kartu Anggota MGMP tersedia untuk anggota yang sudah disetujui pengurus.\n\nCaranya: masuk ke Portal Anggota, buka bagian Kartu Anggota Saya, lalu unduh PNG depan/belakang atau cetak ukuran kartu. Foto di kartu memakai foto profil Anda, jadi unggah foto dulu di Profil Saya.\n\nQR di kartu berisi link verifikasi: bila dipindai, halaman web menampilkan nama, sekolah, dan status anggota aktif.", actions: [{ label: "Buka Portal Anggota", page: "portal" }] };
+
+  /* sertifikat */
+  if (has("sertifikat"))
+    return { text: "Sertifikat digital diterbitkan pengurus untuk peserta kegiatan yang ditandai hadir. Setelah terbit, sertifikat bisa dilihat dan diunduh di Portal Anggota pada riwayat kegiatan Anda.", actions: [{ label: "Buka Portal Anggota", page: "portal" }, { label: "Lihat Kegiatan", page: "kegiatan" }] };
+
+  /* dashboard / jumlah anggota / kota */
+  if (has("dashboard", "jumlah anggota", "berapa anggota", "anggota per", "sebaran", "kabupaten", "kota mana", "anggota dari")) {
+    const d = state.dashboard || {};
+    let text;
+    if (d.status === "ready" && d.members.length) {
+      const groups = {};
+      d.members.forEach((m) => { const c = String(m.city || "").trim() || "Belum diisi"; groups[c] = (groups[c] || 0) + 1; });
+      const cities = Object.keys(groups).sort((a, b) => groups[b] - groups[a] || a.localeCompare(b));
+      text = "Saat ini ada " + d.members.length + " anggota terdaftar yang sudah disetujui, tersebar di " + cities.length + " kabupaten/kota.\n\nTerbanyak:\n" +
+        cities.slice(0, 5).map((c) => "• " + c + ": " + groups[c] + " anggota").join("\n") +
+        "\n\nKlik kabupaten/kota di halaman Dashboard Anggota untuk melihat nama dan sekolah anggotanya.";
+    } else {
+      const total = state.stats && state.stats.members;
+      text = (total ? "Saat ini tercatat " + total + " anggota yang sudah disetujui pengurus. " : "") +
+        "Sebaran anggota per kabupaten/kota bisa dilihat di menu Dashboard Anggota: total anggota, grafik per kota, dan daftar nama + sekolah tiap kota.";
+    }
+    return { text, actions: [{ label: "Buka Dashboard Anggota", page: "dashboard" }] };
+  }
+
+  /* daftar kegiatan (sebelum daftar anggota) */
+  if (has("daftar kegiatan", "ikut kegiatan", "mendaftar kegiatan", "registrasi kegiatan", "daftar workshop", "ikut workshop"))
+    return { text: "Untuk ikut kegiatan: masuk ke Portal Anggota, buka halaman Kegiatan & Berita, pilih kegiatan yang pendaftarannya dibuka, lalu klik daftar. Bila belum punya akun, daftar anggota dulu di Portal Anggota dan tunggu persetujuan pengurus.", actions: [{ label: "Lihat Kegiatan", page: "kegiatan" }, { label: "Portal Anggota", page: "portal" }] };
+
+  /* daftar anggota / gabung / login */
+  if (has("daftar", "gabung", "join", "registrasi", "buat akun", "bikin akun"))
+    return { text: "Cara daftar anggota " + org + ":\n\n1. Buka Portal Anggota.\n2. Pilih tab Daftar Anggota.\n3. Isi nama lengkap, email, kata sandi (minimal 6 karakter), sekolah, kabupaten/kota, nomor WhatsApp, dan NIP/NUPTK bila ada.\n4. Klik Daftar sebagai Anggota, lalu konfirmasi email bila diminta.\n5. Tunggu verifikasi pengurus. Selama menunggu, Anda tetap bisa masuk dan melengkapi profil serta foto.", actions: [{ label: "Daftar di Portal Anggota", page: "portal" }] };
+  if (has("login", "masuk portal", "lupa kata sandi", "lupa password", "tidak bisa masuk", "gagal masuk"))
+    return { text: "Masuk lewat Portal Anggota memakai email dan kata sandi saat daftar. Bila lupa kata sandi atau email belum terkonfirmasi, periksa inbox email Anda untuk tautan dari sistem, atau hubungi pengurus agar dibantu.", actions: [{ label: "Buka Portal Anggota", page: "portal" }].concat(chatContactActions()) };
+  if (has("foto profil", "upload foto", "unggah foto", "ganti foto"))
+    return { text: "Foto profil diunggah sendiri oleh anggota: masuk Portal Anggota, buka Profil Saya, pilih foto JPG/PNG (maksimal 5 MB), lalu Simpan Profil. Foto otomatis dipotong persegi dan tampil di kartu anggota.", actions: [{ label: "Buka Portal Anggota", page: "portal" }] };
+
+  /* kegiatan / berita */
+  if (has("kegiatan", "acara", "workshop", "bimtek", "seminar", "pelatihan", "berita", "jadwal", "agenda")) {
+    const up = chatUpcomingEvents();
+    if (up.length) return { text: "Kegiatan terdekat:\n\n" + up.slice(0, 3).map(chatEventLine).join("\n") + "\n\nDetail dan pendaftaran ada di halaman Kegiatan & Berita.", actions: [{ label: "Lihat Semua Kegiatan", page: "kegiatan" }] };
+    const past = (state.events || []).filter((e) => e.kind === "kegiatan").slice(0, 2);
+    return { text: "Belum ada kegiatan mendatang yang terjadwal di website." + (past.length ? "\n\nKegiatan terakhir:\n" + past.map(chatEventLine).join("\n") : "") + "\n\nPantau halaman Kegiatan & Berita, atau tanya pengurus untuk jadwal berikutnya.", actions: [{ label: "Kegiatan & Berita", page: "kegiatan" }].concat(chatContactActions()) };
+  }
+
+  /* perangkat ajar */
+  if (has("perangkat", "modul", "lkpd", "atp", "asesmen", "materi", "bahan ajar", "rpp", "download", "unduh")) {
+    const mats = state.materials || [];
+    if (!mats.length) return { text: "Perangkat ajar (ATP, modul ajar, LKPD, asesmen) dikumpulkan di menu Perangkat Ajar. Saat ini belum ada berkas yang diterbitkan pengurus di website.", actions: [{ label: "Buka Perangkat Ajar", page: "perangkat" }] };
+    const cats = {};
+    mats.forEach((m) => { const c = m.category || "Lainnya"; cats[c] = (cats[c] || 0) + 1; });
+    const hit = mats.filter((m) => q.split(" ").some((w) => w.length > 3 && String(m.title || "").toLowerCase().indexOf(w) >= 0)).slice(0, 3);
+    let text = "Ada " + mats.length + " perangkat ajar di website (" + Object.keys(cats).map((c) => c + " " + cats[c]).join(", ") + ").";
+    const show = hit.length ? hit : mats.slice(0, 3);
+    text += "\n\n" + (hit.length ? "Yang mirip dengan pertanyaan Anda:" : "Contohnya:") + "\n" +
+      show.map((m) => "• " + m.title + (m.level ? " (" + m.level + ")" : "")).join("\n") +
+      "\n\nBuka menu Perangkat Ajar untuk mencari dan mengunduhnya.";
+    return { text, actions: [{ label: "Buka Perangkat Ajar", page: "perangkat" }] };
+  }
+
+  /* kontak / sekretariat / alamat */
+  if (has("kontak", "sekretariat", "sekertariat", "alamat", "whatsapp", "wa pengurus", "nomor hp", "telepon", "email", "hubungi", "dimana", "di mana"))
+    return { text: "Kontak " + org + ":\n\n" + chatContactLines().join("\n") + (st.whatsapp ? "\n\nKlik tombol WhatsApp Pengurus untuk chat langsung." : "\n\nAnda juga bisa mengirim pesan lewat formulir di halaman Kontak."), actions: chatContactActions() };
+
+  /* profil / visi misi / ketua / program */
+  if (has("visi", "misi", "ketua", "pengurus", "profil", "tentang mgmp", "apa itu mgmp"))
+    return { text: (st.about ? st.about + "\n\n" : "") + (st.visi ? "Visi: " + st.visi + "\n\n" : "") + (st.ketua_name ? "Ketua: " + st.ketua_name + (st.ketua_title ? " (" + st.ketua_title + ")" : "") + "\n\n" : "") + "Selengkapnya di halaman Profil.", actions: [{ label: "Buka Profil", page: "profil" }] };
+  if (has("program"))
+    return { text: "Program kerja MGMP:\n\n" + (state.programs || []).slice(0, 6).map((p) => "• " + p.title + (p.description ? " — " + p.description : "")).join("\n"), actions: [{ label: "Lihat Program", page: "program" }] };
+  if (has("galeri", "foto kegiatan"))
+    return { text: "Foto-foto kegiatan MGMP ada di menu Galeri.", actions: [{ label: "Buka Galeri", page: "galeri" }] };
+  if (has("video", "youtube"))
+    return { text: "Video kegiatan dan pembelajaran ada di menu Video" + (st.youtube ? ", dan kanal YouTube pengurus tertaut di footer website." : "."), actions: [{ label: "Buka Video", page: "video" }] };
+
+  /* cari judul kegiatan/perangkat dari kata pertanyaan */
+  const words = q.split(" ").filter((w) => w.length > 3);
+  const evHit = (state.events || []).find((e) => words.some((w) => String(e.title || "").toLowerCase().indexOf(w) >= 0));
+  if (evHit) return { text: chatEventLine(evHit).replace(/^• /, "") + (evHit.description ? "\n\n" + String(evHit.description).slice(0, 280) : ""), actions: [{ label: "Buka Kegiatan Ini", page: "kegiatan", param: evHit.id }] };
+
+  return { text: "Maaf, saya belum bisa menjawab itu. Saya bisa membantu soal cara daftar anggota, kegiatan terdekat, perangkat ajar, kartu anggota, dashboard anggota, dan kontak sekretariat.\n\nUntuk pertanyaan lain, silakan hubungi pengurus:\n" + chatContactLines().join("\n"), actions: chatContactActions() };
+}
+/* CHATBOT-LOGIC-END */
+
+const chatUI = { open: false, greeted: false };
+function chatMsgHTML(text, who) {
+  return '<div class="chat-msg ' + who + '">' + esc(text) + "</div>";
+}
+function chatActionsHTML(actions) {
+  if (!actions || !actions.length) return "";
+  return '<div class="chat-acts">' + actions.map((a) => a.href
+    ? '<a href="' + esc(a.href) + '" target="_blank" rel="noopener">' + esc(a.label) + "</a>"
+    : '<button type="button" data-chat-go="' + esc(a.page) + '"' + (a.param ? ' data-chat-param="' + esc(a.param) + '"' : "") + ">" + esc(a.label) + "</button>"
+  ).join("") + "</div>";
+}
+function chatScroll() {
+  const box = document.getElementById("chat-msgs");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+function chatPush(text, who, actions) {
+  const box = document.getElementById("chat-msgs");
+  if (!box) return;
+  box.insertAdjacentHTML("beforeend", chatMsgHTML(text, who) + (who === "bot" ? chatActionsHTML(actions) : ""));
+  chatScroll();
+}
+function chatAsk(question) {
+  const text = String(question || "").trim();
+  if (!text) return;
+  chatPush(text, "me");
+  const box = document.getElementById("chat-msgs");
+  const typing = document.createElement("div");
+  typing.className = "chat-msg bot typing";
+  typing.textContent = "Mengetik…";
+  if (box) { box.appendChild(typing); chatScroll(); }
+  if (/dashboard|anggota per|sebaran|kabupaten/i.test(text) && state.dashboard.status === "idle") loadDashboard();
+  setTimeout(() => {
+    typing.remove();
+    const ans = chatAnswer(text);
+    chatPush(ans.text, "bot", ans.actions);
+  }, 450);
+}
+function chatToggle(force) {
+  chatUI.open = typeof force === "boolean" ? force : !chatUI.open;
+  const panel = document.getElementById("chat-panel");
+  const fab = document.getElementById("chat-fab");
+  if (panel) panel.classList.toggle("open", chatUI.open);
+  if (fab) fab.setAttribute("aria-expanded", chatUI.open ? "true" : "false");
+  if (chatUI.open) {
+    if (!chatUI.greeted) {
+      chatUI.greeted = true;
+      chatPush("Halo, selamat datang di " + (state.settings.org_name || "MGMP Informatika SMK Jawa Timur") + ". Tanya seputar daftar anggota, kegiatan, perangkat ajar, kartu anggota, dashboard, atau kontak sekretariat.", "bot");
+    }
+    const input = document.getElementById("chat-input");
+    if (input && window.innerWidth >= 720) input.focus();
+    chatScroll();
+  }
+}
+function initChatbot() {
+  if (document.getElementById("chat-fab")) return;
+  const root = document.createElement("div");
+  root.id = "chat-root";
+  root.innerHTML =
+    '<button type="button" class="chat-fab" id="chat-fab" aria-label="Buka chatbot MGMP" aria-expanded="false">' + icon("chat", 27) + '<span class="chat-dot"></span></button>' +
+    '<section class="chat-panel" id="chat-panel" aria-label="Chatbot MGMP Informatika SMK Jawa Timur">' +
+      '<div class="chat-head"><img src="' + esc(effectiveLogo()) + '" alt="">' +
+        "<div><b>Chatbot MGMP</b><span>Online — tanya seputar MGMP</span></div>" +
+        '<button type="button" id="chat-close" aria-label="Tutup chatbot">' + icon("x", 18) + "</button></div>" +
+      '<div class="chat-msgs" id="chat-msgs" aria-live="polite"></div>' +
+      '<div class="chat-quick">' + CHAT_QUICK.map((q) => '<button type="button" data-chat-quick="' + esc(q) + '">' + esc(q) + "</button>").join("") + "</div>" +
+      '<form class="chat-form" id="chat-form"><input id="chat-input" type="text" placeholder="Tulis pertanyaan…" autocomplete="off" maxlength="300" aria-label="Tulis pertanyaan">' +
+      '<button type="submit" aria-label="Kirim pertanyaan">' + icon("send", 19) + "</button></form>" +
+    "</section>";
+  document.body.appendChild(root);
+  document.getElementById("chat-fab").addEventListener("click", () => chatToggle());
+  document.getElementById("chat-close").addEventListener("click", () => chatToggle(false));
+  document.getElementById("chat-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("chat-input");
+    const v = input.value;
+    input.value = "";
+    chatAsk(v);
+  });
+  root.addEventListener("click", (e) => {
+    const quick = e.target.closest("[data-chat-quick]");
+    if (quick) { chatAsk(quick.dataset.chatQuick); return; }
+    const nav = e.target.closest("[data-chat-go]");
+    if (nav) { chatToggle(false); go(nav.dataset.chatGo, nav.dataset.chatParam || undefined); }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && chatUI.open) chatToggle(false); });
+}
+
 /* ================= Mulai ================= */
 (async function init() {
   const okLib = initSupabase();
@@ -3249,6 +3298,7 @@ document.addEventListener("submit", async (e) => {
     state.loading = false;
     state.loadError = "Pustaka Supabase gagal dimuat dari CDN. Periksa koneksi internet lalu muat ulang halaman.";
     render();
+    initChatbot();
     return;
   }
   try {
@@ -3259,6 +3309,7 @@ document.addEventListener("submit", async (e) => {
   if (state.verification.number && !state.loadError) await lookupVerification();
   state.loading = false;
   render();
+  initChatbot();
 })();
 </script>
 </body>
