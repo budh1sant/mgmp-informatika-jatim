@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <style>
 :root{
   --pine:#07332f; --pine-deep:#052622; --pine-soft:#0d4a43; --mint:#2fbf9b;
@@ -99,6 +100,10 @@ section.block{padding:2.6rem 0 .4rem}
 .card{background:#fff;border:1px solid var(--sage);border-radius:var(--radius);padding:1.15rem;box-shadow:0 2px 10px rgba(7,51,47,.04)}
 .card h3{color:var(--pine);font-size:1.05rem}
 .card .muted{color:var(--dim);font-size:.92rem}
+.avatar{width:4.5rem;height:4.5rem;border-radius:50%;object-fit:cover;flex:none;border:3px solid var(--sage);background:var(--sage-soft)}
+.avatar-fallback{display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--pine);font-size:1.3rem}
+.avatar-sm{width:1.7rem;height:1.7rem;border-width:2px;font-size:.75rem}
+.avatar-md{width:3rem;height:3rem;font-size:1rem}
 .chip{display:inline-flex;align-items:center;gap:.3rem;background:var(--amber-soft);color:#7a5200;border-radius:999px;padding:.18rem .65rem;font-size:.75rem;font-weight:800}
 .chip.green{background:var(--green-soft);color:#075e43}
 .chip.grey{background:var(--sage-soft);color:var(--pine)}
@@ -638,6 +643,42 @@ select * from (values
 ) as v(title, description, icon, sort)
 where not exists (select 1 from public.programs);
 
+-- Foto profil anggota MGMP Informatika SMK Jawa Timur
+-- Jalankan SEKALI di Supabase Dashboard > SQL Editor > New query > Run.
+-- Aman dijalankan ulang.
+
+-- 1. Kolom URL foto pada profil anggota
+alter table public.profiles
+  add column if not exists photo_url text not null default '';
+
+-- 2. Anggota boleh upload/ganti/hapus foto di foldernya sendiri:
+--    media/avatar/<user-id>/...
+--    (sebelumnya bucket media hanya boleh ditulis admin)
+drop policy if exists media_member_avatar_insert on storage.objects;
+create policy media_member_avatar_insert on storage.objects
+  for insert with check (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = 'avatar'
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+
+drop policy if exists media_member_avatar_update on storage.objects;
+create policy media_member_avatar_update on storage.objects
+  for update using (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = 'avatar'
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+
+drop policy if exists media_member_avatar_delete on storage.objects;
+create policy media_member_avatar_delete on storage.objects
+  for delete using (
+    bucket_id = 'media'
+    and (storage.foldername(name))[1] = 'avatar'
+    and (storage.foldername(name))[2] = auth.uid()::text
+  );
+-- Membaca foto tetap publik lewat policy media_public_read yang sudah ada.
+
 -- =====================================================================
 -- LANGKAH TERAKHIR — jadikan akun Anda admin:
 -- 1. Buka website, masuk Portal Anggota, daftar dengan email Anda.
@@ -1126,6 +1167,48 @@ async function uploadToStorage(file, folder) {
   const { data } = sb.storage.from("media").getPublicUrl(path);
   return data.publicUrl;
 }
+function avatarHTML(profile, cls) {
+  const name = (profile && profile.name) || "Anggota";
+  if (profile && profile.photo_url)
+    return '<img class="avatar ' + (cls || "") + '" src="' + esc(profile.photo_url) + '" alt="Foto ' + esc(name) + '">';
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "A";
+  return '<span class="avatar avatar-fallback ' + (cls || "") + '" aria-hidden="true">' + esc(initials) + "</span>";
+}
+async function compressProfilePhoto(file) {
+  if (!/^image\/(jpeg|png)$/.test(file.type || ""))
+    throw new Error("Foto harus format JPG atau PNG.");
+  if (file.size > 5 * 1024 * 1024)
+    throw new Error("Foto terlalu besar (maksimal 5 MB). Pilih foto yang lebih kecil.");
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error("Foto tidak bisa dibaca. Coba file JPG/PNG lain."));
+      i.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = 512; canvas.height = 512;
+    canvas.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 512, 512);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("Foto gagal diproses. Coba file lain.");
+    return new File([blob], "foto-profil.jpg", { type: "image/jpeg" });
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadProfilePhoto(file) {
+  const small = await compressProfilePhoto(file);
+  if (isDemo()) return URL.createObjectURL(small);
+  const path = "avatar/" + state.profile.id + "/profile-" + Date.now() + ".jpg";
+  const { error } = await sb.storage.from("media").upload(path, small, { upsert: false, contentType: "image/jpeg" });
+  if (error) {
+    if (/row-level security|policy|unauthorized|permission/i.test(error.message || ""))
+      throw new Error("Upload foto ditolak aturan storage. Pengelola perlu menjalankan sql-foto-profil.sql sekali di Supabase SQL Editor, lalu coba lagi.");
+    throw new Error("Upload foto gagal: " + error.message);
+  }
+  const { data } = sb.storage.from("media").getPublicUrl(path);
+  return data.publicUrl;
+}
 async function reloadAll() {
   await loadPublic();
   await refreshAuth();
@@ -1201,7 +1284,7 @@ function shellHTML(content) {
     '<nav class="main" aria-label="Navigasi utama">' + navBtns + "</nav>" +
     '<div class="header-actions">' +
       (isAdmin() ? '<button class="btn btn-ghost btn-sm hide-sm" data-go="pengelola">Panel Pengelola</button>' : "") +
-      '<button class="btn btn-amber btn-sm" data-go="portal">' + icon("user", 16) + "<span>" + (firstName ? esc(firstName) : "Portal Anggota") + "</span></button>" +
+      '<button class="btn btn-amber btn-sm" data-go="portal">' + (state.profile && state.profile.photo_url ? avatarHTML(state.profile, "avatar-sm") : icon("user", 16)) + "<span>" + (firstName ? esc(firstName) : "Portal Anggota") + "</span></button>" +
       '<button class="icon-btn only-mobile" id="btn-menu" aria-label="Buka menu">' + icon("menu", 20) + "</button>" +
     "</div></div></header>" +
   "<main>" + content + "</main>" +
@@ -1647,9 +1730,9 @@ function pagePortal() {
   }).join("");
   return pageHero("Portal Anggota", "Halo, " + (p.name || "Anggota"), "Kelola profil, pendaftaran kegiatan, dan sertifikat Anda.") +
   '<section class="block"><div class="wrap"><div class="two-col"><div>' +
-    '<div class="card"><div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start">' +
-      "<div><h3>" + esc(p.name || "-") + '</h3><p class="muted">' + esc(p.email) + (p.school ? " · " + esc(p.school) : "") + (p.city ? ", " + esc(p.city) : "") + "</p>" +
-      '<p style="margin-top:.5rem">' + statusChip(p.status) + (p.role === "admin" ? ' <span class="chip grey">Pengelola</span>' : "") + "</p></div>" +
+    '<div class="card"><div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start"><div style="display:flex;gap:1rem;align-items:center">' +
+      avatarHTML(p) + "<div><h3>" + esc(p.name || "-") + '</h3><p class="muted">' + esc(p.email) + (p.school ? " · " + esc(p.school) : "") + (p.city ? ", " + esc(p.city) : "") + "</p>" +
+      '<p style="margin-top:.5rem">' + statusChip(p.status) + (p.role === "admin" ? ' <span class="chip grey">Pengelola</span>' : "") + "</p></div></div>" +
       '<button class="btn btn-ghost btn-sm" id="btn-logout">' + icon("logout", 15) + "Keluar</button></div>" +
       (p.status === "pending" ? '<div class="note note-warn">Akun Anda menunggu verifikasi pengurus. Setelah terverifikasi, Anda dapat mendaftar kegiatan.</div>' : "") +
       (p.status === "rejected" ? '<div class="note note-err">Pendaftaran akun Anda belum disetujui. Hubungi pengurus melalui halaman Kontak.</div>' : "") +
@@ -1660,6 +1743,7 @@ function pagePortal() {
     '<p style="margin-top:1rem"><button class="btn btn-soft btn-sm" data-go="kegiatan">Lihat Kegiatan</button></p>' +
   "</div><aside>" +
     '<div class="card"><h3>Profil Saya</h3><form id="form-profile" style="margin-top:1rem">' +
+      '<div style="display:flex;gap:1rem;align-items:center;margin-bottom:1rem"><span id="profile-photo-preview">' + avatarHTML(p) + '</span><label class="field" style="margin:0"><span>Foto profil</span><input class="input" type="file" id="profile-photo" name="photo_file" accept="image/jpeg,image/png"><small>JPG/PNG, maks 5 MB. Foto dipotong persegi dan dikecilkan otomatis.</small></label></div>' +
       '<label class="field"><span>Nama lengkap</span><input class="input" name="name" value="' + esc(p.name) + '" maxlength="100"></label>' +
       '<label class="field"><span>Sekolah</span><input class="input" name="school" value="' + esc(p.school) + '" maxlength="120"></label>' +
       '<label class="field"><span>Kabupaten/Kota</span><input class="input" name="city" value="' + esc(p.city) + '" maxlength="80"></label>' +
@@ -1931,11 +2015,17 @@ function entityFormHTML(table, item) {
 
 function adminAnggota() {
   const list = state.admin.profiles;
-  if (!list.length) return emptyBox("Belum ada anggota", "Anggota yang daftar lewat Portal akan tampil di sini untuk diverifikasi.");
-  return '<p class="muted" style="color:var(--dim);font-weight:600;margin-bottom:1rem">Setujui anggota agar dapat mendaftar kegiatan. Email, WA, dan NIP hanya terlihat pengelola.</p>' +
+  const importBox = '<div class="card" style="margin-bottom:1rem"><h3>Import Anggota dari Excel / CSV</h3>' +
+    '<p class="muted" style="margin:.45rem 0 1rem">Import hanya memperbarui anggota yang <b>sudah daftar</b> di Portal Anggota (dicocokkan dari email) lalu statusnya disetujui. Email yang belum terdaftar dilaporkan agar diminta daftar dulu; import tidak membuat akun login.</p>' +
+    '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-soft btn-sm" id="btn-import-template" type="button">Unduh Template Excel</button>' +
+    '<button class="btn btn-pine btn-sm" id="btn-import-members" type="button">Import Anggota</button>' +
+    '<input type="file" id="import-members-file" accept=".xls,.xlsx,.csv" hidden></div>' +
+    '<p class="muted" style="font-size:.85rem;margin-top:.7rem">Kolom: Nama, Email, Sekolah, Kabupaten/Kota, Nomor WhatsApp, NIP. Format .xls, .xlsx, atau .csv.</p></div>';
+  if (!list.length) return importBox + emptyBox("Belum ada anggota", "Anggota yang daftar lewat Portal akan tampil di sini untuk diverifikasi.");
+  return importBox + '<p class="muted" style="color:var(--dim);font-weight:600;margin-bottom:1rem">Setujui anggota agar dapat mendaftar kegiatan. Email, WA, dan NIP hanya terlihat pengelola.</p>' +
   list.map((p) => {
     const wa = p.phone ? '<a class="btn btn-soft btn-sm" href="' + waLink(p.phone, "Assalamualaikum " + (p.name || "") + ", dari pengurus MGMP Informatika SMK Jatim.") + '" target="_blank" rel="noopener">WA</a>' : "";
-    return '<div class="row-item"><div class="main"><h3>' + esc(p.name || "(tanpa nama)") + "</h3>" +
+    return '<div class="row-item">' + avatarHTML(p, "avatar-md") + '<div class="main"><h3>' + esc(p.name || "(tanpa nama)") + "</h3>" +
       '<p class="muted">' + esc(p.email) + (p.school ? " · " + esc(p.school) : "") + (p.city ? ", " + esc(p.city) : "") +
       (p.phone ? " · WA " + esc(p.phone) : "") + (p.nip ? " · NIP/NUPTK " + esc(p.nip) : "") + "</p>" +
       '<p style="margin-top:.45rem">' + statusChip(p.status) + (p.role === "admin" ? ' <span class="chip grey">Pengelola</span>' : "") +
@@ -1947,6 +2037,137 @@ function adminAnggota() {
           : (state.profile && String(p.id) !== String(state.profile.id) ? '<button class="btn btn-ghost btn-sm" data-member-role="' + esc(p.id) + ':member">Turunkan Peran</button>' : "")) +
       "</div></div>";
   }).join("");
+}
+
+
+/* ================= Import anggota Excel/CSV ================= */
+let pendingImport = null;
+const IMPORT_HEADERS = ["Nama", "Email", "Sekolah", "Kabupaten/Kota", "Nomor WhatsApp", "NIP"];
+function normHeader(h) {
+  return String(h == null ? "" : h).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+function importField(header) {
+  const h = normHeader(header);
+  if (["nama", "nama lengkap", "name"].includes(h)) return "name";
+  if (["email", "e mail", "alamat email"].includes(h)) return "email";
+  if (["sekolah", "asal sekolah", "school", "instansi"].includes(h)) return "school";
+  if (["kabupaten kota", "kabupaten", "kota", "kab kota", "city"].includes(h)) return "city";
+  if (["nomor whatsapp", "no whatsapp", "nomor wa", "no wa", "whatsapp", "telepon", "phone", "hp", "nomor hp"].includes(h)) return "phone";
+  if (["nip", "nuptk", "nip nuptk"].includes(h)) return "nip";
+  return "";
+}
+function cleanImportValue(v) {
+  let out = String(v == null ? "" : v).trim();
+  if (/^\d+\.0+$/.test(out)) out = out.replace(/\.0+$/, "");
+  return out;
+}
+function rowsToMembers(rows) {
+  const clean = (rows || []).filter((r) => Array.isArray(r) && r.some((c) => cleanImportValue(c) !== ""));
+  if (!clean.length) throw new Error("File kosong.");
+  const fields = clean[0].map(importField);
+  if (!fields.includes("email")) throw new Error("Kolom Email tidak ditemukan. Gunakan template yang disediakan.");
+  const members = [], invalid = [], duplicates = [], seen = new Set();
+  clean.slice(1).forEach((row, i) => {
+    const m = { name: "", email: "", school: "", city: "", phone: "", nip: "", _row: i + 2 };
+    fields.forEach((f, j) => { if (f) m[f] = cleanImportValue(row[j]); });
+    m.email = m.email.toLowerCase();
+    m.phone = m.phone.replace(/[\s.-]/g, "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) { invalid.push(m); return; }
+    if (seen.has(m.email)) { duplicates.push(m); return; }
+    seen.add(m.email); members.push(m);
+  });
+  return { members, invalid, duplicates, total: clean.length - 1 };
+}
+function parseCSVText(text) {
+  const src = String(text || "").replace(/^\uFEFF/, "");
+  const firstLine = src.split(/\r?\n/)[0] || "";
+  const counts = { ",": (firstLine.match(/,/g) || []).length, ";": (firstLine.match(/;/g) || []).length, "\t": (firstLine.match(/\t/g) || []).length };
+  const delim = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i], next = src[i + 1];
+    if (quoted) {
+      if (ch === '"' && next === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && next === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function readImportFile(file) {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (ext === "csv") return rowsToMembers(parseCSVText(await file.text()));
+  if (ext !== "xls" && ext !== "xlsx") throw new Error("Format harus .xls, .xlsx, atau .csv.");
+  if (!window.XLSX) throw new Error("Pustaka Excel gagal dimuat. Periksa koneksi internet lalu coba lagi.");
+  const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  if (!ws) throw new Error("Sheet pertama tidak ditemukan.");
+  return rowsToMembers(XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false }));
+}
+function downloadImportTemplate() {
+  if (window.XLSX) {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([IMPORT_HEADERS]);
+    ws["!cols"] = [{ wch: 28 }, { wch: 34 }, { wch: 30 }, { wch: 20 }, { wch: 18 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(wb, ws, "Anggota");
+    const guide = XLSX.utils.aoa_to_sheet([
+      ["Petunjuk Import Anggota MGMP"],
+      ["1. Isi sheet Anggota mulai baris 2."],
+      ["2. Email wajib sama dengan email saat anggota daftar di Portal Anggota."],
+      ["3. Import memperbarui data dan menyetujui status anggota yang sudah terdaftar."],
+      ["4. Email yang belum terdaftar tidak dibuatkan akun; anggota harus daftar dulu."],
+      ["5. Nomor WhatsApp dan NIP tulis sebagai teks agar angka 0 di depan tidak hilang."]
+    ]);
+    guide["!cols"] = [{ wch: 95 }];
+    XLSX.utils.book_append_sheet(wb, guide, "Petunjuk");
+    XLSX.writeFile(wb, "template-import-anggota-mgmp.xlsx");
+  } else {
+    downloadFile("template-import-anggota-mgmp.csv", IMPORT_HEADERS.join(",") + "\n", "text/csv;charset=utf-8");
+  }
+  toast("Template diunduh.");
+}
+function previewImport(parsed, fileName) {
+  const byEmail = new Map(state.admin.profiles.map((p) => [String(p.email || "").toLowerCase(), p]));
+  const matched = [], missing = [];
+  parsed.members.forEach((m) => (byEmail.has(m.email) ? matched : missing).push(m));
+  pendingImport = { matched, missing, invalid: parsed.invalid, duplicates: parsed.duplicates, byEmail };
+  const list = (arr, fmt) => arr.length ? '<ul style="margin:.4rem 0 .8rem;padding-left:1.2rem">' + arr.slice(0, 30).map((m) => "<li>" + esc(fmt(m)) + "</li>").join("") + (arr.length > 30 ? "<li>…dan " + (arr.length - 30) + " lainnya</li>" : "") + "</ul>" : "";
+  openModal("Pratinjau Import Anggota",
+    '<p class="muted" style="color:var(--dim)">File <b>' + esc(fileName) + '</b>: ' + parsed.total + ' baris data.</p>' +
+    '<div class="note note-ok">' + matched.length + ' anggota terdaftar akan diperbarui dan disetujui.</div>' +
+    (missing.length ? '<div class="note note-warn" style="margin-top:.6rem">' + missing.length + ' email belum terdaftar, dilewati. Minta mereka daftar di Portal Anggota dulu.</div>' + list(missing, (m) => m.email) : "") +
+    (parsed.invalid.length ? '<div class="note note-err" style="margin-top:.6rem">' + parsed.invalid.length + ' baris email tidak valid, dilewati.</div>' + list(parsed.invalid, (m) => "Baris " + m._row + ": " + (m.email || "(kosong)")) : "") +
+    (parsed.duplicates.length ? '<p class="muted">' + parsed.duplicates.length + ' email duplikat di file dilewati.</p>' : "") +
+    '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.1rem">' +
+    '<button class="btn btn-pine" id="btn-import-confirm" type="button"' + (matched.length ? "" : " disabled") + '>Ya, Import ' + matched.length + ' Anggota</button>' +
+    '<button class="btn btn-ghost" data-close-modal>Batal</button></div>', true);
+}
+async function runImportMembers() {
+  if (!pendingImport) return;
+  const data = pendingImport; pendingImport = null;
+  let ok = 0; const failed = [];
+  for (const m of data.matched) {
+    const profile = data.byEmail.get(m.email);
+    const patch = { status: "approved" };
+    ["name", "school", "city", "phone", "nip"].forEach((f) => { if (m[f]) patch[f] = m[f]; });
+    try { await updateProfileRow(profile.id, patch); ok++; }
+    catch (e) { failed.push({ email: m.email, error: e.message }); }
+  }
+  await refreshAndRender();
+  const list = (arr, fmt) => arr.length ? '<ul style="margin:.4rem 0 .8rem;padding-left:1.2rem">' + arr.map((m) => "<li>" + esc(fmt(m)) + "</li>").join("") + "</ul>" : "";
+  openModal("Hasil Import Anggota",
+    '<div class="note note-ok">Berhasil: ' + ok + ' anggota diperbarui dan disetujui.</div>' +
+    (failed.length ? '<div class="note note-err" style="margin-top:.6rem">Gagal: ' + failed.length + '</div>' + list(failed, (m) => m.email + " — " + m.error) : "") +
+    (data.missing.length ? '<div class="note note-warn" style="margin-top:.6rem">Belum terdaftar: ' + data.missing.length + ' email. Minta mereka daftar di Portal Anggota, lalu import ulang.</div>' + list(data.missing, (m) => m.email) : "") +
+    (data.invalid.length ? '<p class="muted">Email tidak valid dilewati: ' + data.invalid.length + ' baris.</p>' : "") +
+    '<div style="margin-top:1.1rem"><button class="btn btn-pine" data-close-modal>Selesai</button></div>', true);
+  toast("Import selesai: " + ok + " berhasil.");
 }
 
 function adminPendaftaran() {
@@ -2229,6 +2450,9 @@ document.addEventListener("click", async (e) => {
       return;
     }
 
+    if (t.id === "btn-import-template") { downloadImportTemplate(); return; }
+    if (t.id === "btn-import-members") { const f = $("#import-members-file"); if (f) f.click(); return; }
+    if (t.id === "btn-import-confirm") { t.disabled = true; await runImportMembers(); return; }
     if (t.id === "btn-demo-member") {
       demoAuth = { profileId: "u1" };
       await refreshAndRender("Masuk sebagai contoh anggota (pratinjau).");
@@ -2431,8 +2655,25 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "ev-search") { ui.eventSearch = e.target.value; renderKeepFocus("ev-search"); }
   if (e.target.id === "mat-search") { ui.materialSearch = e.target.value; renderKeepFocus("mat-search"); }
 });
-document.addEventListener("change", (e) => {
+document.addEventListener("change", async (e) => {
   if (e.target.id === "reg-filter") { ui.adminEventFilter = e.target.value; render(); }
+  if (e.target.id === "profile-photo") {
+    const file = e.target.files && e.target.files[0];
+    const box = document.getElementById("profile-photo-preview");
+    if (file && box) {
+      if (!/^image\/(jpeg|png)$/.test(file.type || "") || file.size > 5 * 1024 * 1024) {
+        toast("Foto harus JPG/PNG dan maksimal 5 MB."); e.target.value = ""; return;
+      }
+      box.innerHTML = '<img class="avatar" src="' + URL.createObjectURL(file) + '" alt="Pratinjau foto profil">';
+    }
+  }
+  if (e.target.id === "import-members-file") {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try { previewImport(await readImportFile(file), file.name); }
+    catch (err) { toast("Gagal membaca file: " + err.message); }
+  }
 });
 
 document.addEventListener("submit", async (e) => {
@@ -2472,7 +2713,19 @@ document.addEventListener("submit", async (e) => {
       }
     }
     else if (form.id === "form-profile") {
-      await updateProfileRow(state.profile.id, { name: data.name, school: data.school, city: data.city, phone: data.phone, nip: data.nip });
+      const patch = { name: data.name, school: data.school, city: data.city, phone: data.phone, nip: data.nip };
+      const photoInput = form.querySelector("#profile-photo");
+      if (photoInput && photoInput.files && photoInput.files[0]) {
+        if (!isDemo() && !("photo_url" in state.profile))
+          throw new Error("Kolom foto belum ada. Pengelola perlu menjalankan sql-foto-profil.sql sekali di Supabase SQL Editor, lalu coba lagi.");
+        patch.photo_url = await uploadProfilePhoto(photoInput.files[0]);
+      }
+      try { await updateProfileRow(state.profile.id, patch); }
+      catch (err) {
+        if (/photo_url/.test(err.message || ""))
+          throw new Error("Kolom foto belum ada. Pengelola perlu menjalankan sql-foto-profil.sql sekali di Supabase SQL Editor, lalu coba lagi.");
+        throw err;
+      }
       await refreshAndRender("Profil tersimpan.");
     }
     else if (form.id === "form-settings") {
