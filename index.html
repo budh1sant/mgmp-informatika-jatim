@@ -2092,6 +2092,73 @@ function pageVerifikasi() {
     "</div></div></section>";
 }
 
+
+/* ===== Normalisasi nama kabupaten/kota Jawa Timur =====
+   Penulisan bebas anggota ("SURABAYA", "Kab Bondowoso", "Madiun kota")
+   digabung jadi satu kelompok dashboard. */
+const JATIM_KABUPATEN = ["Bangkalan","Banyuwangi","Blitar","Bojonegoro","Bondowoso","Gresik","Jember","Jombang","Kediri","Lamongan","Lumajang","Madiun","Magetan","Malang","Mojokerto","Nganjuk","Ngawi","Pacitan","Pamekasan","Pasuruan","Ponorogo","Probolinggo","Sampang","Sidoarjo","Situbondo","Sumenep","Trenggalek","Tuban","Tulungagung"];
+const JATIM_KOTA = ["Batu","Blitar","Kediri","Madiun","Malang","Mojokerto","Pasuruan","Probolinggo","Surabaya"];
+function titleCityName(s) {
+  return String(s || "").trim().replace(/\s+/g, " ").toLowerCase()
+    .replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+}
+/* Urai tulisan bebas jadi {kind:"kab"|"kota"|"plain", base:"Bondowoso"}; null bila kosong. */
+function parseCityName(raw) {
+  let t = String(raw || "").trim().replace(/\s+/g, " ");
+  if (!t) return null;
+  let kind = "plain", m;
+  if ((m = t.match(/^(?:kabupaten|kab)\.?\s+(.+)$/i))) { kind = "kab"; t = m[1]; }
+  else if ((m = t.match(/^kota\s+(.+)$/i))) { kind = "kota"; t = m[1]; }
+  else if ((m = t.match(/^(.+?)\s+kota$/i))) { kind = "kota"; t = m[1]; }
+  else if ((m = t.match(/^(.+?)\s+(?:kabupaten|kab)\.?$/i))) { kind = "kab"; t = m[1]; }
+  const base = titleCityName(t);
+  return base ? { kind, base } : null;
+}
+/* Kelompokkan anggota per kab/kota ternormalisasi.
+   Nama polos ("Bondowoso") digabung ke "Kab. Bondowoso" bila versi Kab.-nya ada;
+   "Kota X" tetap beda dari "Kab. X"; Surabaya selalu tampil "Surabaya". */
+function groupMembersByCity(members) {
+  const parsed = (members || []).map((m) => ({ m, p: parseCityName(m.city) }));
+  const kabBases = new Set(parsed.filter((x) => x.p && x.p.kind === "kab").map((x) => x.p.base));
+  const groups = {};
+  parsed.forEach(({ m, p }) => {
+    let label;
+    if (!p) label = "Belum diisi";
+    else if (p.base === "Surabaya") label = "Surabaya";
+    else if (p.kind === "kab") label = "Kab. " + p.base;
+    else if (p.kind === "kota") label = "Kota " + p.base;
+    else label = kabBases.has(p.base) ? "Kab. " + p.base : p.base;
+    (groups[label] = groups[label] || []).push(m);
+  });
+  return groups;
+}
+/* Nilai dropdown resmi yang setara dengan data lama, bila tidak ambigu.
+   Nama polos yang bisa berarti kab. maupun kota (mis. "Malang") tidak ditebak. */
+function canonicalCityValue(raw) {
+  const p = parseCityName(raw);
+  if (!p) return "";
+  if (p.kind === "kab" && JATIM_KABUPATEN.includes(p.base)) return "Kab. " + p.base;
+  if (p.kind === "kota" && JATIM_KOTA.includes(p.base)) return "Kota " + p.base;
+  if (p.kind === "plain") {
+    const inKab = JATIM_KABUPATEN.includes(p.base), inKota = JATIM_KOTA.includes(p.base);
+    if (inKab && !inKota) return "Kab. " + p.base;
+    if (inKota && !inKab) return "Kota " + p.base;
+  }
+  return null; /* ambigu / di luar daftar resmi: tampilkan nilai lama apa adanya */
+}
+function citySelectHTML(current) {
+  const cur = String(current || "").trim();
+  const canon = cur ? canonicalCityValue(cur) : "";
+  const selected = canon === null ? cur : canon;
+  const opt = (v) => '<option value="' + esc(v) + '"' + (v === selected ? " selected" : "") + ">" + esc(v) + "</option>";
+  let h = '<select class="input" name="city">' +
+    '<option value=""' + (!selected ? " selected" : "") + ">— Pilih kabupaten/kota —</option>";
+  if (cur && canon === null) h += '<option value="' + esc(cur) + '" selected>' + esc(cur) + " (data lama)</option>";
+  h += '<optgroup label="Kabupaten">' + JATIM_KABUPATEN.map((n) => opt("Kab. " + n)).join("") + "</optgroup>";
+  h += '<optgroup label="Kota">' + JATIM_KOTA.map((n) => opt("Kota " + n)).join("") + "</optgroup>";
+  return h + "</select>";
+}
+
 /* ================= Dashboard Anggota per Kabupaten/Kota ================= */
 async function loadDashboard() {
   const d = state.dashboard;
@@ -2119,11 +2186,7 @@ function pageDashboard() {
   } else if (d.status === "missing") {
     body = '<div class="note note-warn">Dashboard belum aktif. Pengelola perlu menjalankan <b>sql-dashboard-anggota.sql</b> sekali di Supabase SQL Editor (tab query baru), lalu muat ulang halaman ini.</div>';
   } else {
-    const groups = {};
-    d.members.forEach((m) => {
-      const city = String(m.city || "").trim() || "Belum diisi";
-      (groups[city] = groups[city] || []).push(m);
-    });
+    const groups = groupMembersByCity(d.members);
     const cities = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b));
     const max = cities.length ? groups[cities[0]].length : 1;
     body = '<div class="dash-stats">' +
@@ -2161,7 +2224,7 @@ function pagePortal() {
       '<label class="field"><span>Email *</span><input class="input" name="email" type="email" required autocomplete="email"></label>' +
       '<label class="field"><span>Kata sandi *</span><input class="input" name="password" type="password" required minlength="6" autocomplete="new-password"><small>Minimal 6 karakter.</small></label>' +
       '<label class="field"><span>Sekolah</span><input class="input" name="school" maxlength="120" placeholder="SMK …"></label>' +
-      '<label class="field"><span>Kabupaten/Kota</span><input class="input" name="city" maxlength="80"></label>' +
+      '<label class="field"><span>Kabupaten/Kota</span>' + citySelectHTML("") + '</label>' +
       '<label class="field"><span>Nomor WhatsApp</span><input class="input" name="phone" inputmode="tel" maxlength="20" placeholder="08…"><small>Hanya terlihat oleh pengurus, tidak tampil publik.</small></label>' +
       '<label class="field"><span>NIP/NUPTK</span><input class="input" name="nip" maxlength="30"><small>Opsional. Hanya terlihat oleh pengurus.</small></label>' +
       "</div>" +
@@ -2211,7 +2274,7 @@ function pagePortal() {
       '<div style="display:flex;gap:1rem;align-items:center;margin-bottom:1rem"><span id="profile-photo-preview">' + avatarHTML(p) + '</span><label class="field" style="margin:0"><span>Foto profil</span><input class="input" type="file" id="profile-photo" name="photo_file" accept="image/jpeg,image/png"><small>JPG/PNG, maks 5 MB. Foto dipotong persegi dan dikecilkan otomatis.</small></label></div>' +
       '<label class="field"><span>Nama lengkap</span><input class="input" name="name" value="' + esc(p.name) + '" maxlength="100"></label>' +
       '<label class="field"><span>Sekolah</span><input class="input" name="school" value="' + esc(p.school) + '" maxlength="120"></label>' +
-      '<label class="field"><span>Kabupaten/Kota</span><input class="input" name="city" value="' + esc(p.city) + '" maxlength="80"></label>' +
+      '<label class="field"><span>Kabupaten/Kota</span>' + citySelectHTML(p.city) + '</label>' +
       '<label class="field"><span>Nomor WhatsApp</span><input class="input" name="phone" value="' + esc(p.phone) + '" inputmode="tel" maxlength="20"><small>Hanya terlihat pengurus.</small></label>' +
       '<label class="field"><span>NIP/NUPTK</span><input class="input" name="nip" value="' + esc(p.nip) + '" maxlength="30"><small>Hanya terlihat pengurus.</small></label>' +
       '<button class="btn btn-pine btn-sm" type="submit">Simpan Profil</button><div id="profile-result"></div>' +
@@ -3209,11 +3272,10 @@ function chatAnswer(raw) {
     const d = state.dashboard || {};
     let text;
     if (d.status === "ready" && d.members.length) {
-      const groups = {};
-      d.members.forEach((m) => { const c = String(m.city || "").trim() || "Belum diisi"; groups[c] = (groups[c] || 0) + 1; });
-      const cities = Object.keys(groups).sort((a, b) => groups[b] - groups[a] || a.localeCompare(b));
+      const groups = groupMembersByCity(d.members);
+      const cities = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b));
       text = "Saat ini ada " + d.members.length + " anggota terdaftar yang sudah disetujui, tersebar di " + cities.length + " kabupaten/kota.\n\nTerbanyak:\n" +
-        cities.slice(0, 5).map((c) => "• " + c + ": " + groups[c] + " anggota").join("\n") +
+        cities.slice(0, 5).map((c) => "• " + c + ": " + groups[c].length + " anggota").join("\n") +
         "\n\nKlik kabupaten/kota di halaman Dashboard Anggota untuk melihat nama dan sekolah anggotanya.";
     } else {
       const total = state.stats && state.stats.members;
