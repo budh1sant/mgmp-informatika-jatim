@@ -2111,7 +2111,8 @@ function parseCityName(raw) {
   else if ((m = t.match(/^kota\s+(.+)$/i))) { kind = "kota"; t = m[1]; }
   else if ((m = t.match(/^(.+?)\s+kota$/i))) { kind = "kota"; t = m[1]; }
   else if ((m = t.match(/^(.+?)\s+(?:kabupaten|kab)\.?$/i))) { kind = "kab"; t = m[1]; }
-  const base = titleCityName(t);
+  let base = titleCityName(t);
+  if (base === "Surabya" || base === "Suroboyo") base = "Surabaya";
   return base ? { kind, base } : null;
 }
 /* Kelompokkan anggota per kab/kota ternormalisasi.
@@ -2127,6 +2128,7 @@ function groupMembersByCity(members) {
     else if (p.base === "Surabaya") label = "Surabaya";
     else if (p.kind === "kab") label = "Kab. " + p.base;
     else if (p.kind === "kota") label = "Kota " + p.base;
+    else if (JATIM_KABUPATEN.includes(p.base) && !JATIM_KOTA.includes(p.base)) label = "Kab. " + p.base;
     else label = kabBases.has(p.base) ? "Kab. " + p.base : p.base;
     (groups[label] = groups[label] || []).push(m);
   });
