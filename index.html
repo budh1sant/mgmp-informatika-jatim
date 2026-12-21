@@ -1930,7 +1930,7 @@ async function drawMemberCard(canvas, profile, side) {
   ctx.fillStyle = "rgba(255,255,255,.72)"; ctx.font = "700 21px 'Plus Jakarta Sans', sans-serif";
   ctx.fillText("NAMA ANGGOTA", tx, 230);
   ctx.fillStyle = "#ffffff";
-  const nameFit = fitCardText(ctx, profile.name || "-", tw, 3, 36, 23, "800", "Sora, sans-serif");
+  const nameFit = fitCardText(ctx, profile.name || "-", tw, 1, 36, 16, "800", "Sora, sans-serif");
   let y = 230 + nameFit.size + 6;
   nameFit.lines.forEach((l) => { ctx.fillText(l, tx, y); y += nameFit.lineHeight; });
   y += 8;
